@@ -9,22 +9,23 @@ import doctorRoutes from "./routes/doctors.js";
 
 const app = express();
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      console.log("Incoming origin:", origin);
-      console.log("Allowed origins:", allowedOrigins);
+const allowedOrigins = (
+  process.env.CLIENT_URLS ||
+  "http://localhost:5173,http://localhost:5174"
+)
+  .split(",")
+  .map((origin) => origin.trim());
 
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
 
-      console.error("Blocked CORS origin:", origin);
-      return callback(new Error("Not allowed by CORS"));
-    },
-    credentials: true,
-  })
-);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+}));
 
 app.use(cors({
   origin: allowedOrigins,
