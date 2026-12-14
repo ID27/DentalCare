@@ -1,0 +1,28 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build files
+dist/
+**/dist/
+build/
+**/build/
+
+# Vercel
+.vercel/
+
+# Logs
+*.log
+logs/
+
+# Operating system
+.DS_Store
+
+# Private keys
+*.pem
+*.key
