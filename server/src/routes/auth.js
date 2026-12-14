@@ -20,14 +20,21 @@ function createToken(user) {
   );
 }
 
-function setAuthCookie(res, token) {
-  res.cookie("token", token, {
+// Shared cookie configuration
+function getCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
     maxAge: 24 * 60 * 60 * 1000,
     path: "/",
-  });
+  };
+}
+
+function setAuthCookie(res, token) {
+  res.cookie("token", token, getCookieOptions());
 }
 
 function publicUser(user) {
@@ -110,8 +117,7 @@ router.post("/patient/register", async (req, res) => {
   }
 });
 
-
-// POST /api/auth/doctor/register
+// DOCTOR REGISTRATION
 router.post("/doctor/register", async (req, res) => {
   try {
     const {
@@ -126,7 +132,6 @@ router.post("/doctor/register", async (req, res) => {
       consultationPrice,
     } = req.body;
 
-    // 1. Validate required fields
     if (
       !token ||
       !firstName?.trim() ||
@@ -173,7 +178,6 @@ router.post("/doctor/register", async (req, res) => {
       });
     }
 
-    // 2. Hash the invitation token
     const tokenHash = crypto
       .createHash("sha256")
       .update(token)
@@ -181,7 +185,6 @@ router.post("/doctor/register", async (req, res) => {
 
     const now = new Date();
 
-    // 3. Find a valid invitation
     const invitation = await prisma.doctorInvitation.findFirst({
       where: {
         tokenHash,
@@ -200,10 +203,8 @@ router.post("/doctor/register", async (req, res) => {
       });
     }
 
-    // 4. Hash the doctor's password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // 5. Create the account and consume invitation atomically
     const doctor = await prisma.$transaction(async (tx) => {
       const claimedInvitation = await tx.doctorInvitation.updateMany({
         where: {
@@ -256,25 +257,8 @@ router.post("/doctor/register", async (req, res) => {
       });
     });
 
-    // 6. Issue the doctor's authentication cookie
-    const authToken = jwt.sign(
-      {
-        sub: doctor.user.id,
-        role: doctor.user.role,
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: "1d",
-      }
-    );
-
-    res.cookie("token", authToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    const authToken = createToken(doctor.user);
+    setAuthCookie(res, authToken);
 
     return res.status(201).json({
       success: true,
@@ -312,7 +296,6 @@ router.post("/doctor/register", async (req, res) => {
     });
   }
 });
-
 
 // LOGIN
 async function login(req, res, expectedRole) {
@@ -385,12 +368,7 @@ router.post("/doctor/login", (req, res) => {
 
 // LOGOUT
 router.post("/logout", (req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
+  res.clearCookie("token", getCookieOptions());
 
   return res.status(200).json({
     success: true,
